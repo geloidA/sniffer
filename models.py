@@ -5,6 +5,7 @@ from typing import Iterator, Mapping, Protocol
 
 
 class DecodeLevel(Enum):
+    UNKNOWN = "unknown"
     LINK = "link"
     NETWORK = "network"
     TRANSPORT = "transport"
