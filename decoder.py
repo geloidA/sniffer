@@ -29,6 +29,10 @@ _NULL_HEADER = struct.Struct("=I")
 _LOOP_HEADER = struct.Struct("!I")
 
 
+class UnsupportedDatalinkError(ValueError):
+    """Raised when a captured packet cannot be normalized to Ethernet."""
+
+
 @dataclass
 class _DecodeContext:
     data: bytes
@@ -54,6 +58,31 @@ class _DecodeContext:
             frame_length=self.frame_length,
             decoded_through=self.decoded_through,
         )
+
+
+def normalize_ethernet_frame(packet: CapturedPacket) -> bytes:
+    data = packet.data[: max(0, min(packet.caplen, len(packet.data)))]
+    if packet.dlt == _DLT_EN10MB:
+        return data
+    if packet.dlt != _DLT_NULL:
+        raise UnsupportedDatalinkError(
+            f"unsupported datalink type {packet.dlt}; expected DLT_EN10MB or DLT_NULL"
+        )
+    if len(data) < _NULL_HEADER.size:
+        raise ValueError("truncated DLT_NULL address-family header")
+
+    (family,) = _NULL_HEADER.unpack_from(data)
+    if family == 2:
+        ethertype = _ETHERTYPE_IPV4
+    elif family in _IPV6_FAMILIES:
+        ethertype = _ETHERTYPE_IPV6
+    else:
+        raise UnsupportedDatalinkError(
+            f"unsupported DLT_NULL address family {family}"
+        )
+
+    ethernet_header = _ETHERNET_HEADER.pack(b"\x00" * 6, b"\x00" * 6, ethertype)
+    return ethernet_header + data[_NULL_HEADER.size :]
 
 
 def decode_packet(packet: CapturedPacket) -> DecodedPacket:

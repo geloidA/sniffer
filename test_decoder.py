@@ -3,7 +3,11 @@ import sys
 import unittest
 from datetime import datetime, timezone
 
-from decoder import decode_packet
+from decoder import (
+    UnsupportedDatalinkError,
+    decode_packet,
+    normalize_ethernet_frame,
+)
 from models import CapturedPacket, DecodeLevel
 
 
@@ -61,6 +65,36 @@ def _tcp(data_offset: int = 5, flags: int = 0x12, options: bytes = b"") -> bytes
 
 
 class DecodePacketTests(unittest.TestCase):
+    def test_normalizes_ethernet_and_null_packets(self) -> None:
+        ethernet_frame = _ethernet(b"ethernet payload")
+        self.assertEqual(
+            normalize_ethernet_frame(_captured(ethernet_frame)),
+            ethernet_frame,
+        )
+
+        payload = b"network payload"
+        for family, ethertype in ((2, 0x0800), (23, 0x86DD)):
+            with self.subTest(family=family):
+                loopback_packet = family.to_bytes(4, sys.byteorder) + payload
+                normalized = normalize_ethernet_frame(
+                    _captured(loopback_packet, dlt=0)
+                )
+                self.assertEqual(normalized[:12], b"\x00" * 12)
+                self.assertEqual(int.from_bytes(normalized[12:14], "big"), ethertype)
+                self.assertEqual(normalized[14:], payload)
+
+    def test_normalization_rejects_unknown_dlt_and_null_family(self) -> None:
+        with self.assertRaisesRegex(UnsupportedDatalinkError, "datalink type 999"):
+            normalize_ethernet_frame(_captured(b"not ethernet", dlt=999))
+
+        loopback_packet = (999).to_bytes(4, sys.byteorder) + b"payload"
+        with self.assertRaisesRegex(UnsupportedDatalinkError, "address family 999"):
+            normalize_ethernet_frame(_captured(loopback_packet, dlt=0))
+
+    def test_normalization_rejects_truncated_null_header(self) -> None:
+        with self.assertRaisesRegex(ValueError, "truncated DLT_NULL"):
+            normalize_ethernet_frame(_captured(b"\x02\x00\x00", dlt=0))
+
     def test_decodes_variable_ipv4_and_tcp_headers(self) -> None:
         frame = _ethernet(
             _ipv4(_tcp(data_offset=6, options=b"\x01" * 4), 6, options=b"\x02" * 4)
