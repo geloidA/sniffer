@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Iterator, Mapping, Protocol
+from typing import Generator, Mapping, Protocol
 
 
 class DecodeLevel(Enum):
@@ -41,7 +41,7 @@ class DecodedPacket:
 
 
 class PacketCapture(Protocol):
-    def capture(self) -> Iterator[CapturedPacket]:
+    def capture(self) -> Generator[CapturedPacket, None, None]:
         ...
 
 

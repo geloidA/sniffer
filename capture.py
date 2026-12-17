@@ -3,7 +3,7 @@ import os
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Iterator
+from typing import Generator
 
 import libpcap as pcap
 
@@ -73,7 +73,7 @@ class NpcapCapture:
     def __init__(self, config: CaptureConfig) -> None:
         self._config = config
 
-    def capture(self) -> Iterator[CapturedPacket]:
+    def capture(self) -> Generator[CapturedPacket, None, None]:
         handles: list[tuple[str, ct._Pointer[pcap.pcap_t], int]] = []
         try:
             for interface_name in self._config.interfaces:

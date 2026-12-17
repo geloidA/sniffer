@@ -71,12 +71,3 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     args = build_parser().parse_args(argv)
     args.expression = " ".join(args.expression) or None
     return args
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    parse_args(argv)
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

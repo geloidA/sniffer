@@ -85,6 +85,27 @@ def normalize_ethernet_frame(packet: CapturedPacket) -> bytes:
     return ethernet_header + data[_NULL_HEADER.size :]
 
 
+def normalize_captured_packet(packet: CapturedPacket) -> CapturedPacket:
+    if packet.caplen > packet.len:
+        raise ValueError("captured length exceeds original packet length")
+
+    frame = normalize_ethernet_frame(packet)
+    original_length = packet.len
+    if packet.dlt == _DLT_NULL:
+        if original_length < _NULL_HEADER.size:
+            raise ValueError("original DLT_NULL packet is shorter than its header")
+        original_length += _ETHERNET_HEADER.size - _NULL_HEADER.size
+
+    return CapturedPacket(
+        data=frame,
+        caplen=len(frame),
+        len=original_length,
+        timestamp=packet.timestamp,
+        interface_name=packet.interface_name,
+        dlt=_DLT_EN10MB,
+    )
+
+
 def decode_packet(packet: CapturedPacket) -> DecodedPacket:
     data = packet.data[: max(0, min(packet.caplen, len(packet.data)))]
     context = _DecodeContext(
