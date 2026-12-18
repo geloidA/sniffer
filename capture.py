@@ -76,38 +76,7 @@ class NpcapCapture:
     def capture(self) -> Generator[CapturedPacket, None, None]:
         handles: list[tuple[str, ct._Pointer[pcap.pcap_t], int]] = []
         try:
-            for interface_name in self._config.interfaces:
-                error_buffer = ct.create_string_buffer(pcap.PCAP_ERRBUF_SIZE)
-                handle = pcap.open_live(
-                    os.fsencode(interface_name),
-                    self._config.snapshot_length,
-                    int(self._config.promiscuous),
-                    self._config.timeout_ms,
-                    error_buffer,
-                )
-                if not handle:
-                    message = error_buffer.value.decode(errors="replace")
-                    raise OSError(
-                        f"could not open interface {interface_name!r}: {message}"
-                    )
-
-                handles.append((interface_name, handle, -1))
-                datalink = pcap.datalink(handle)
-                if datalink < 0:
-                    raise RuntimeError(
-                        f"pcap_datalink failed for {interface_name!r}: "
-                        f"{self._handle_error(handle)}"
-                    )
-
-                error_buffer = ct.create_string_buffer(pcap.PCAP_ERRBUF_SIZE)
-                if pcap.setnonblock(handle, 1, error_buffer) < 0:
-                    message = error_buffer.value.decode(errors="replace")
-                    raise RuntimeError(
-                        f"could not enable non-blocking capture for "
-                        f"{interface_name!r}: {message}"
-                    )
-
-                handles[-1] = (interface_name, handle, datalink)
+            self.configure_handlers(handles)
 
             captured_count = 0
             while (
@@ -171,6 +140,40 @@ class NpcapCapture:
         finally:
             for _, handle, _ in handles:
                 pcap.close(handle)
+
+    def configure_handlers(self, handles):
+        for interface_name in self._config.interfaces:
+            error_buffer = ct.create_string_buffer(pcap.PCAP_ERRBUF_SIZE)
+            handle = pcap.open_live(
+                    os.fsencode(interface_name),
+                    self._config.snapshot_length,
+                    int(self._config.promiscuous),
+                    self._config.timeout_ms,
+                    error_buffer,
+                )
+            if not handle:
+                message = error_buffer.value.decode(errors="replace")
+                raise OSError(
+                        f"could not open interface {interface_name!r}: {message}"
+                    )
+
+            handles.append((interface_name, handle, -1))
+            datalink = pcap.datalink(handle)
+            if datalink < 0:
+                raise RuntimeError(
+                        f"pcap_datalink failed for {interface_name!r}: "
+                        f"{self._handle_error(handle)}"
+                    )
+
+            error_buffer = ct.create_string_buffer(pcap.PCAP_ERRBUF_SIZE)
+            if pcap.setnonblock(handle, 1, error_buffer) < 0:
+                message = error_buffer.value.decode(errors="replace")
+                raise RuntimeError(
+                        f"could not enable non-blocking capture for "
+                        f"{interface_name!r}: {message}"
+                    )
+
+            handles[-1] = (interface_name, handle, datalink)
 
     @staticmethod
     def _handle_error(handle: ct._Pointer[pcap.pcap_t]) -> str:
